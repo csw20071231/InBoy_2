@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InBody 맞춤형 운동 관리 웹앱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+                    },
+                    colors: {
+                        inbody: {
+                            bg: '#F5F6F8',
+                            red: '#D91E43',
+                            redSoft: '#FEE2E2',
+                            navy: '#1E2430',
+                            green: '#059669',
+                            greenSoft: '#DCFCE7',
+                            amber: '#D97706',
+                            amberSoft: '#FEF3C7',
+                            text: '#111827',
+                            muted: '#6B7280',
+                            border: '#E5E7EB'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F5F6F8;
+            color: #111827;
+            font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .card {
+            background: #FFFFFF;
+            border: 1px solid #E5E7EB;
+            border-radius: 16px;
+            box-shadow: 0 2px 8px rgba(17, 24, 39, 0.03);
+        }
+        .badge-low {
+            background: #FEE2E2;
+            color: #D91E43;
+        }
+        .badge-std {
+            background: #DCFCE7;
+            color: #059669;
+        }
+        .badge-warn {
+            background: #FEF3C7;
+            color: #D97706;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .fade-in { animation: fadeIn 0.2s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row bg-[#F5F6F8] text-[#111827]">
+
+    <!-- PC 좌측 사이드바 -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-white border-r border-[#E5E7EB] shrink-0 sticky top-0 h-screen z-30">
+        <div class="px-6 py-5 flex items-center justify-between border-b border-[#E5E7EB]">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl font-black italic tracking-tighter text-[#111827]">InBody</span>
+                <span class="text-[10px] font-bold bg-[#1E2430] text-white px-2 py-0.5 rounded-full">TOUCH</span>
+            </div>
+        </div>
+
+        <nav id="desktop-nav" class="flex-1 px-3 py-4 space-y-1 overflow-y-auto no-scrollbar"></nav>
+
+        <div class="p-4 border-t border-[#E5E7EB]">
+            <div class="bg-[#F5F6F8] rounded-2xl p-3.5 border border-[#E5E7EB]">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-[#1E2430] text-white flex items-center justify-center font-bold text-xs">2679</div>
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-[#111827] truncate">2679님</div>
+                        <div class="text-[11px] text-[#6B7280]">최근 측정: <span id="sidebar-last-date">26.08.07</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 모바일 상단 헤더 (실제 InBody 앱 스타일) -->
+    <header class="lg:hidden sticky top-0 z-30 bg-white border-b border-[#E5E7EB] px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+            <span class="text-xl font-black italic tracking-tighter text-[#111827]">InBody</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold text-[#111827] bg-[#F5F6F8] border border-[#E5E7EB] px-2.5 py-1 rounded-full">2679님</span>
+            <span class="text-[11px] font-bold text-[#1E2430] border border-[#E5E7EB] px-2 py-1 rounded-full">TOUCH</span>
+            <button onclick="navigate('alarm')" class="p-1.5 text-[#111827] hover:bg-[#F5F6F8] rounded-full">
+                <i data-lucide="bell" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 콘텐츠 래퍼 -->
+    <div class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-8">
+        <!-- PC 상단 유틸리티 바 -->
+        <div class="hidden lg:flex items-center justify-between bg-white border-b border-[#E5E7EB] px-8 py-3 sticky top-0 z-20">
+            <div class="flex items-center gap-2 text-sm text-[#6B7280]" id="top-breadcrumb">
+                <span class="text-[#111827] font-bold">홈</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <label class="flex items-center gap-2 text-xs font-semibold text-[#6B7280] bg-[#F5F6F8] border border-[#E5E7EB] px-3 py-1.5 rounded-full cursor-pointer select-none">
+                    <input type="checkbox" id="simulate-expired-toggle" onchange="toggleExpiredDemo(this.checked)" class="accent-[#D91E43] w-3.5 h-3.5">
+                    <span>시연용: 최근 30일 이내 기록 없음</span>
+                </label>
+                <button onclick="openMeasureModal()" class="px-3.5 py-1.5 bg-[#1E2430] hover:bg-black text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> + 검사기록
+                </button>
+                <button onclick="navigate('alarm')" class="p-2 text-[#111827] hover:bg-[#F5F6F8] rounded-full">
+                    <i data-lucide="bell" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 페이지 렌더링 영역 -->
+        <main id="app-main" class="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-6"></main>
+    </div>
+
+    <!-- 모바일 하단 네비게이션 -->
+    <nav id="mobile-nav" class="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#E5E7EB] grid grid-cols-6 py-1.5 px-1 z-30 shadow-[0_-4px_16px_rgba(0,0,0,0.04)]"></nav>
+
+    <!-- 측정 기록 추가 모달 -->
+    <div id="measure-modal" class="hidden fixed inset-0 bg-black/45 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl border border-[#E5E7EB] fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-[#111827]">체성분 측정 기록 추가</h3>
+                    <p class="text-xs text-[#6B7280] mt-0.5">새 기록은 이전 기록과 자동으로 비교됩니다.</p>
+                </div>
+                <button onclick="closeMeasureModal()" class="p-2 rounded-full bg-[#F5F6F8] text-[#6B7280] hover:bg-gray-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form onsubmit="saveMeasureRecord(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-[#111827] mb-1">측정일</label>
+                    <input type="date" id="m-date" required class="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] text-sm font-semibold focus:border-[#D91E43] outline-none">
+                </div>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-bold text-[#111827] mb-1">체중 (kg)</label>
+                        <input type="number" step="0.1" id="m-weight" required value="50.1" class="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] text-sm font-bold focus:border-[#D91E43] outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#111827] mb-1">골격근량 (kg)</label>
+                        <input type="number" step="0.1" id="m-muscle" required value="25.0" class="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] text-sm font-bold focus:border-[#D91E43] outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#111827] mb-1">체지방률 (%)</label>
+                        <input type="number" step="0.1" id="m-fatpct" required value="10.2" class="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] text-sm font-bold focus:border-[#D91E43] outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-bold text-[#111827] mb-1">체지방량 (kg)</label>
+                        <input type="number" step="0.1" id="m-fatmass" required value="5.1" class="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] text-sm font-bold focus:border-[#D91E43] outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#111827] mb-1">인바디점수</label>
+                        <input type="number" id="m-score" required value="67" class="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] text-sm font-bold focus:border-[#D91E43] outline-none">
+                    </div>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeMeasureModal()" class="flex-1 py-3 rounded-xl border border-[#E5E7EB] text-sm font-bold text-[#6B7280] hover:bg-[#F5F6F8]">취소</button>
+                    <button type="submit" class="flex-1 py-3 rounded-xl bg-[#D91E43] text-white text-sm font-bold hover:opacity-90 transition">기록 저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 로그아웃 모달 -->
+    <div id="logout-modal" class="hidden fixed inset-0 bg-black/45 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl border border-[#E5E7EB] fade-in text-center">
+            <div class="w-12 h-12 rounded-2xl bg-[#F5F6F8] text-[#1E2430] flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="log-out" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-[#111827]">로그아웃 하시겠습니까?</h3>
+            <p class="text-xs text-[#6B7280] mt-1.5">시연 중 저장된 Local Storage 데이터는 유지됩니다.</p>
+            <div class="flex gap-2 mt-5">
+                <button onclick="document.getElementById('logout-modal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl border border-[#E5E7EB] text-xs font-bold text-[#6B7280]">취소</button>
+                <button onclick="document.getElementById('logout-modal').classList.add('hidden');showToast('로그아웃 되었습니다. (시연 데이터 유지)')" class="flex-1 py-2.5 rounded-xl bg-[#1E2430] text-white text-xs font-bold">로그아웃</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 bg-[#1E2430] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl z-[60] flex items-center gap-2 fade-in">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-[#10B981]"></i>
+        <span id="toast-msg">알림</span>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'inbody_real_ui_state_v1';
+
+        const DEFAULT_STATE = {
+            page: 'home', // home | results | recommend | workout | history | alarm | mypage
+            resultTab: 'detail', // detail | trend
+            simulateExpired: false,
+            user: {
+                id: '2679님',
+                goal: '기초 근력 강화 및 균형 잡힌 체성분 유지',
+                weeklyTarget: 3,
+                nextMeasureDate: '2026-12-28'
+            },
+            measures: [
+                {
+                    id: 'm1', date: '26.07.10 19:12', iso: '2026-07-10',
+                    weight: 49.0, muscle: 24.2, fatPct: 9.8, fatMass: 4.8,
+                    bmr: 1320, score: 63, bmi: 16.6, whr: 0.76, visceral: 1, tbw: 32.4, protein: 8.6, mineral: 2.98
+                },
+                {
+                    id: 'm2', date: '26.08.07 20:24', iso: '2026-08-07',
+                    weight: 49.6, muscle: 24.6, fatPct: 10.0, fatMass: 4.9,
+                    bmr: 1335, score: 65, bmi: 16.8, whr: 0.77, visceral: 1, tbw: 32.9, protein: 8.8, mineral: 3.04
+                }
+            ],
+            pref: {
+                goal: '전신 밸런스 · 기초 근력',
+                intensity: '낮음', // 낮음 | 보통 | 높음
+                duration: 15,      // 5 | 10 | 15 | 30
+                days: ['월', '수', '금'],
+                type: '스트레칭 · 맨몸 운동',
+                condition: '평소와 비슷함', // 컨디션 좋음 | 평소와 비슷함 | 피곤함 | 특정 부위 불편함
+                painArea: '허리'
+            },
+            workouts: [
+                { id: 'w1', date: '2026-12-16', name: '가벼운 전신 스트레칭', type: '스트레칭', duration: 15, completed: true, feedback: '적당함' },
+                { id: 'w2', date: '2026-12-14', name: '하체·코어 기초 루틴', type: '맨몸 운동', duration: 20, completed: true, feedback: '힘듦' }
+            ],
+            alarm: {
+                enabled: true,
+                days: ['월', '수', '금'],
+                time: '20:00',
+                message: '오늘 5분만 가볍게 움직여볼까요?'
+            }
+        };
+
+        let runtime = {
+            plan: null,
+            stepIndex: 0,
+            secondsLeft: 0,
+            elapsed: 0,
+            paused: false,
+            timerId: null,
+            completed: false,
+            feedback: '적당함'
+        };
+
+        const MENUS = [
+            { id: 'home', label: '홈', short: '홈', icon: 'home' },
+            { id: 'results', label: '체성분 측정 결과', short: '측정결과', icon: 'bar-chart-3' },
+            { id: 'recommend', label: '맞춤형 운동 추천', short: '운동추천', icon: 'sparkles' },
+            { id: 'history', label: '운동 기록', short: '기록', icon: 'calendar-check' },
+            { id: 'alarm', label: '운동 알림 설정', short: '알림', icon: 'bell' },
+            { id: 'mypage', label: '마이페이지', short: '마이', icon: 'user' }
+        ];
+
+        const EXERCISES = [
+            { name: '목·어깨 이완 스트레칭', area: '상체', desc: '어깨 힘을 빼고 천천히 원을 그리며 상체 긴장을 풀어줍니다.' },
+            { name: '고양이-소 척추 풀기', area: '허리', desc: '네 발 기기 자세에서 숨을 마시고 내쉬며 등을 부드럽게 움직입니다.' },
+            { name: '월 스쿼트 (벽 기대기)', area: '무릎', desc: '벽에 등을 기대고 무리 없는 각도로 앉아 하체를 안정적으로 지탱합니다.' },
+            { name: '의자 스쿼트', area: '무릎', desc: '의자에 가볍게 엉덩이가 닿았다 일어나며 하체 근력을 깨웁니다.' },
+            { name: '데드버그 코어 홀드', area: '허리', desc: '등을 바닥에 붙인 상태에서 팔다리를 번갈아 천천히 뻗어 코어를 활성화합니다.' },
+            { name: '스탠딩 종아리 스트레칭', area: '발목', desc: '벽을 짚고 뒤꿈치를 바닥에 붙인 채 종아리를 길게 늘려줍니다.' },
+            { name: '밴드/맨몸 로우', area: '상체', desc: '날개뼈를 등 중앙으로 부드럽게 모으며 상체 균형을 잡습니다.' },
+            { name: '글루트 브릿지', area: '하체', desc: '바닥에 누워 엉덩이를 천천히 들어 올렸다 내리며 뒷면 근육을 깨웁니다.' }
+        ];
+
+        let state = loadState();
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? Object.assign(structuredClone(DEFAULT_STATE), JSON.parse(raw)) : structuredClone(DEFAULT_STATE);
+            } catch (e) {
+                return structuredClone(DEFAULT_STATE);
+            }
+        }
+        function saveState() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            el.classList.remove('hidden');
+            lucide.createIcons();
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+        function getLatest() {
+            return [...state.measures].sort((a, b) => a.iso.localeCompare(b.iso)).slice(-1)[0];
+        }
+        function getPrev() {
+            const arr = [...state.measures].sort((a, b) => a.iso.localeCompare(b.iso));
+            return arr.length > 1 ? arr[arr.length - 2] : arr[0];
+        }
+
+        function buildPlan() {
+            const p = state.pref;
+            let duration = p.duration;
+            let intensity = p.intensity;
+            let title = '가벼운 전신 스트레칭';
+            let desc = '최근 측정 기록을 바탕으로 오늘의 운동을 추천해드려요.';
+            let warn = '';
+
+            if (p.condition === '피곤함') {
+                duration = Math.min(duration, 10);
+                intensity = '낮음';
+                title = '피로 회복 릴랙스 루틴';
+                desc = '피곤한 컨디션에 맞춰 짧고 낮은 강도의 운동으로 조정했어요.';
+            } else if (p.condition === '특정 부위 불편함') {
+                duration = Math.min(duration, 15);
+                intensity = '낮음';
+                title = `${p.painArea} 부담 제외 대체 루틴`;
+                desc = `${p.painArea} 부위에 부담을 주는 동작을 제외하고 대체 운동을 구성했어요.`;
+                warn = '불편함이 느껴진다면 운동을 중단하고 무리하지 마세요. 통증이 지속된다면 의료 전문가와 상담해 주세요.';
+            } else if (p.type.includes('근력') || p.goal.includes('근력')) {
+                title = '기초 근력 · 밸런스 루틴';
+                desc = `오늘은 가볍게 ${duration}분 운동부터 시작해보세요.`;
+            }
+
+            const filtered = EXERCISES.filter(ex => !(p.condition === '특정 부위 불편함' && ex.area === p.painArea));
+            const count = duration <= 5 ? 2 : duration <= 10 ? 3 : duration <= 15 ? 4 : 5;
+            const steps = filtered.slice(0, count).map(ex => ({
+                ...ex,
+                sec: Math.max(60, Math.round((duration * 60) / count))
+            }));
+
+            return { title, duration, intensity, type: p.type, goal: p.goal, desc, warn, steps };
+        }
+
+        function navigate(id) {
+            if (state.page === 'workout' && id !== 'workout' && runtime.timerId) {
+                clearInterval(runtime.timerId);
+                runtime.timerId = null;
+            }
+            state.page = id;
+            saveState();
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleExpiredDemo(checked) {
+            state.simulateExpired = checked;
+            saveState();
+            renderAll();
+        }
+
+        function renderNav() {
+            document.getElementById('desktop-nav').innerHTML = MENUS.map(m => {
+                const active = state.page === m.id || (state.page === 'workout' && m.id === 'recommend');
+                return `
+                <button onclick="navigate('${m.id}')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition ${active ? 'bg-[#FEE2E2] text-[#D91E43]' : 'text-[#6B7280] hover:bg-[#F5F6F8] hover:text-[#111827]'}">
+                    <i data-lucide="${m.icon}" class="w-4 h-4"></i>
+                    <span>${m.label}</span>
+                </button>`;
+            }).join('');
+
+            document.getElementById('mobile-nav').innerHTML = MENUS.map(m => {
+                const active = state.page === m.id || (state.page === 'workout' && m.id === 'recommend');
+                return `
+                <button onclick="navigate('${m.id}')" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl ${active ? 'text-[#D91E43]' : 'text-[#6B7280]'}">
+                    <i data-lucide="${m.icon}" class="w-4 h-4"></i>
+                    <span class="text-[10px] font-bold">${m.short}</span>
+                </button>`;
+            }).join('');
+
+            const currLabel = state.page === 'workout' ? '운동 실행' : (MENUS.find(m => m.id === state.page)?.label || '홈');
+            document.getElementById('top-breadcrumb').innerHTML = `<span class="text-[#6B7280]">InBody</span> <span>/</span> <span class="text-[#111827] font-bold">${currLabel}</span>`;
+            document.getElementById('sidebar-last-date').textContent = getLatest().date.slice(0, 8);
+            const tgl = document.getElementById('simulate-expired-toggle');
+            if (tgl) tgl.checked = state.simulateExpired;
+        }
+
+        // 1. 홈 (실제 InBody 대시보드 레이아웃)
+        function renderHome() {
+            const latest = getLatest();
+            const plan = buildPlan();
+            const wkCount = state.workouts.length;
+            const wkPct = Math.min(100, Math.round((wkCount / state.user.weeklyTarget) * 100));
+
+            return `
+            <div class="space-y-5 fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold text-[#111827]">오늘도 나에게 맞는 운동을 시작해볼까요?</h1>
+                        <p class="text-xs sm:text-sm text-[#6B7280] mt-1">${plan.desc}</p>
+                    </div>
+                    <span class="text-xs font-semibold text-[#6B7280] bg-white border border-[#E5E7EB] px-3 py-1.5 rounded-full self-start sm:self-auto">
+                        다음 측정 예정일: <strong class="text-[#111827]">${state.user.nextMeasureDate}</strong>
+                    </span>
+                </div>
+
+                <!-- 인바디검사 요약 카드 (실제 스크린샷 동일 구조) -->
+                <section class="card p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-extrabold text-[#111827]">인바디검사 요약</h2>
+                        <span class="text-[11px] text-[#6B7280] font-medium">${latest.date}</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="rounded-2xl border-2 border-[#1E2430] bg-white p-3.5 text-center">
+                            <div class="text-[11px] font-semibold text-[#6B7280]">체중 (kg)</div>
+                            <div class="text-2xl sm:text-3xl font-black text-[#111827] my-1">${latest.weight.toFixed(1)}</div>
+                            <span class="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full badge-low">표준이하</span>
+                        </div>
+                        <div class="rounded-2xl border border-[#E5E7EB] bg-white p-3.5 text-center">
+                            <div class="text-[11px] font-semibold text-[#6B7280]">골격근량 (kg)</div>
+                            <div class="text-2xl sm:text-3xl font-black text-[#111827] my-1">${latest.muscle.toFixed(1)}</div>
+                            <span class="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full badge-low">표준이하</span>
+                        </div>
+                        <div class="rounded-2xl border border-[#E5E7EB] bg-white p-3.5 text-center">
+                            <div class="text-[11px] font-semibold text-[#6B7280]">체지방률 (%)</div>
+                            <div class="text-2xl sm:text-3xl font-black text-[#111827] my-1">${latest.fatPct.toFixed(1)}</div>
+                            <span class="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full badge-std">표준</span>
+                        </div>
+                    </div>
+
+                    <!-- 변화 미니 그래프 -->
+                    <div class="bg-[#F5F6F8] rounded-xl p-4 flex items-center justify-between gap-4 border border-[#E5E7EB]">
+                        <div>
+                            <div class="text-[11px] font-bold text-[#6B7280] bg-white px-2 py-0.5 rounded-md border border-[#E5E7EB] inline-block">${latest.date} &nbsp;<strong class="text-[#111827]">${latest.weight.toFixed(1)}kg</strong></div>
+                            <p class="text-[11px] text-[#6B7280] mt-2">꾸준한 인바디 검사로 나의 변화를 추적하세요.</p>
+                        </div>
+                        <svg viewBox="0 0 180 56" class="w-36 sm:w-44 h-14 shrink-0 overflow-visible">
+                            <path d="M10 38 Q 60 55, 110 24 T 170 20" fill="none" stroke="#6B7280" stroke-width="2" stroke-dasharray="3 3"/>
+                            <circle cx="10" cy="38" r="3" fill="#6B7280"/>
+                            <circle cx="170" cy="20" r="4.5" fill="#D91E43" stroke="#fff" stroke-width="2"/>
+                        </svg>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="showToast('요약 정보가 복사되었습니다.')" class="py-2.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#F5F6F8] text-xs font-bold text-[#111827] flex items-center justify-center gap-1.5">
+                            <i data-lucide="share-2" class="w-3.5 h-3.5"></i> 공유하기
+                        </button>
+                        <button onclick="openMeasureModal()" class="py-2.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-[#FEE2E2] text-xs font-bold text-[#D91E43] flex items-center justify-center gap-1.5">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> 검사기록
+                        </button>
+                    </div>
+                </section>
+
+                <!-- 핵심 신규 기능: 오늘의 맞춤 운동 추천 카드 -->
+                <section class="card p-5 border-2 border-[#FEE2E2] bg-gradient-to-b from-[#FFF7F8] to-white">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] font-extrabold bg-[#D91E43] text-white px-2.5 py-0.5 rounded-full">신규 추천</span>
+                            <h2 class="text-base font-extrabold text-[#111827]">오늘의 맞춤 운동 추천</h2>
+                        </div>
+                        <button onclick="navigate('recommend')" class="text-xs font-bold text-[#6B7280] hover:text-[#111827] flex items-center gap-0.5">
+                            설정 변경 <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <div class="text-lg font-extrabold text-[#111827]">${plan.title}</div>
+                            <p class="text-xs text-[#6B7280] mt-1">예상 시간 <strong class="text-[#111827]">${plan.duration}분</strong> · 운동 강도 <strong class="text-[#D91E43]">${plan.intensity}</strong> · 컨디션 <strong class="text-[#111827]">${state.pref.condition}</strong></p>
+                        </div>
+                        <button onclick="startWorkoutSession()" class="px-6 py-3 rounded-xl bg-[#1E2430] hover:bg-black text-white text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 transition">
+                            <i data-lucide="play" class="w-4 h-4 fill-white"></i> 운동 시작하기
+                        </button>
+                    </div>
+                </section>
+
+                <!-- '오늘' 섹션 + 체성분 목표 + 1일 추천 섭취량 (실제 스크린샷 구조) -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <section class="card p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-base font-extrabold text-[#111827]">오늘</h2>
+                            <span class="text-xs font-semibold text-[#6B7280]">운동 기록 &amp; 달성률</span>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                                <span class="text-[#6B7280]">운동기록 (기초대사/권장)</span>
+                                <span class="text-[#111827]">${latest.bmr} / 3,670 kcal</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-[#F5F6F8] rounded-full overflow-hidden">
+                                <div class="h-full bg-[#1E2430] rounded-full" style="width:${Math.round((latest.bmr / 3670) * 100)}%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                                <span class="text-[#6B7280]">이번 주 운동 달성률 (${wkCount}/${state.user.weeklyTarget}회)</span>
+                                <span class="text-[#D91E43]">${wkPct}%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-[#F5F6F8] rounded-full overflow-hidden">
+                                <div class="h-full bg-[#D91E43] rounded-full transition-all" style="width:${wkPct}%"></div>
+                            </div>
+                        </div>
+                        <div class="pt-3 border-t border-[#E5E7EB] space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-extrabold text-[#111827]">최근 운동 기록</span>
+                                <button onclick="navigate('history')" class="text-[11px] font-bold text-[#6B7280]">전체 보기 &gt;</button>
+                            </div>
+                            ${state.workouts.slice(0, 2).map(w => `
+                                <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#F5F6F8] text-xs">
+                                    <div>
+                                        <div class="font-bold text-[#111827]">${w.name}</div>
+                                        <div class="text-[10px] text-[#6B7280]">${w.date} · ${w.type}</div>
+                                    </div>
+                                    <span class="font-extrabold text-[#1E2430]">${w.duration}분</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </section>
+
+                    <section class="card p-5 space-y-4">
+                        <h2 class="text-base font-extrabold text-[#111827]">체성분 목표 &amp; 1일 추천 섭취량</h2>
+                        <div class="space-y-3">
+                            <div class="p-3 rounded-xl bg-[#F5F6F8]">
+                                <div class="flex justify-between text-xs font-bold mb-1"><span>골격근량</span><span class="text-[#D91E43]">${latest.muscle}kg / 목표 28.0kg</span></div>
+                                <div class="w-full h-2 bg-white rounded-full overflow-hidden"><div class="h-full bg-[#D91E43]" style="width:${Math.round((latest.muscle/28)*100)}%"></div></div>
+                            </div>
+                            <div class="p-3 rounded-xl bg-[#F5F6F8]">
+                                <div class="flex justify-between text-xs font-bold mb-1"><span>체지방량</span><span class="text-[#059669]">${latest.fatMass}kg / 목표 6.0kg</span></div>
+                                <div class="w-full h-2 bg-white rounded-full overflow-hidden"><div class="h-full bg-[#059669]" style="width:${Math.round((latest.fatMass/6)*100)}%"></div></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center pt-1">
+                            <div class="p-2.5 rounded-xl border border-[#E5E7EB]"><div class="text-[10px] text-[#6B7280]">탄수화물</div><div class="text-sm font-black mt-0.5">564g</div></div>
+                            <div class="p-2.5 rounded-xl border border-[#E5E7EB]"><div class="text-[10px] text-[#6B7280]">단백질</div><div class="text-sm font-black mt-0.5">126g</div></div>
+                            <div class="p-2.5 rounded-xl border border-[#E5E7EB]"><div class="text-[10px] text-[#6B7280]">지방</div><div class="text-sm font-black mt-0.5">101g</div></div>
+                            <div class="p-2.5 rounded-xl border border-[#FEE2E2] bg-[#FFF7F8]"><div class="text-[10px] text-[#D91E43]">칼로리</div><div class="text-sm font-black text-[#D91E43] mt-0.5">3,670kcal</div></div>
+                        </div>
+                    </section>
+                </div>
+            </div>`;
+        }
+
+        // 2. 체성분 측정 결과 (실제 InBody '상세' & '변화' 통합)
+        function renderResults() {
+            const latest = getLatest();
+            const prev = getPrev();
+            const dW = (latest.weight - prev.weight).toFixed(1);
+            const dM = (latest.muscle - prev.muscle).toFixed(1);
+            const dF = (latest.fatPct - prev.fatPct).toFixed(1);
+
+            const expiredNotice = state.simulateExpired ? `
+                <div class="bg-[#FEF3C7] border border-[#F59E0B] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start gap-2.5">
+                        <i data-lucide="alert-circle" class="w-5 h-5 text-[#D97706] shrink-0 mt-0.5"></i>
+                        <p class="text-xs sm:text-sm font-bold text-[#92400E]">최근 측정 기록이 없어요. 이전 기록이나 운동 목표를 바탕으로 운동을 추천받을 수 있어요.</p>
+                    </div>
+                    <button onclick="openMeasureModal()" class="shrink-0 px-3.5 py-2 bg-[#1E2430] text-white text-xs font-bold rounded-xl">기록 추가</button>
+                </div>
+            ` : '';
+
+            return `
+            <div class="space-y-5 fade-in">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold text-[#111827]">체성분 측정 결과</h1>
+                        <p class="text-xs text-[#6B7280] mt-0.5">측정일: ${latest.date} · 이전 기록(${prev.date.slice(0,8)})과 비교</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="navigate('recommend')" class="px-4 py-2 rounded-xl bg-[#D91E43] text-white text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 측정 결과 기반 맞춤 운동 추천
+                        </button>
+                        <button onclick="openMeasureModal()" class="px-4 py-2 rounded-xl bg-[#1E2430] text-white text-xs font-bold">+ 측정 기록 추가</button>
+                    </div>
+                </div>
+
+                ${expiredNotice}
+
+                <div class="inline-flex bg-white p-1 rounded-xl border border-[#E5E7EB]">
+                    <button onclick="state.resultTab='detail';saveState();renderAll();" class="px-5 py-2 rounded-lg text-xs font-bold transition ${state.resultTab==='detail'?'bg-[#1E2430] text-white':'text-[#6B7280]'}">상세</button>
+                    <button onclick="state.resultTab='trend';saveState();renderAll();" class="px-5 py-2 rounded-lg text-xs font-bold transition ${state.resultTab==='trend'?'bg-[#1E2430] text-white':'text-[#6B7280]'}">변화</button>
+                </div>
+
+                ${state.resultTab === 'detail' ? `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-5 card p-5 space-y-4">
+                        <div class="flex items-center justify-between pb-3 border-b border-[#E5E7EB]">
+                            <span class="text-sm font-extrabold">인바디점수</span>
+                            <span class="text-3xl font-black text-[#111827]">${latest.score}<span class="text-xs font-semibold text-[#6B7280] ml-0.5">점</span></span>
+                        </div>
+                        <h3 class="text-sm font-extrabold">부위별 분석</h3>
+                        <div class="grid grid-cols-2 gap-2.5 text-xs">
+                            <div class="p-3 rounded-xl bg-[#F5F6F8] flex justify-between"><span>오른팔</span><span class="font-bold text-[#059669]">표준</span></div>
+                            <div class="p-3 rounded-xl bg-[#F5F6F8] flex justify-between"><span>왼팔</span><span class="font-bold text-[#059669]">표준</span></div>
+                            <div class="p-3 rounded-xl bg-[#F5F6F8] flex justify-between col-span-2"><span>몸통</span><span class="font-bold text-[#059669]">표준</span></div>
+                            <div class="p-3 rounded-xl bg-[#F5F6F8] flex justify-between"><span>오른다리</span><span class="font-bold text-[#1E2430]">표준이상</span></div>
+                            <div class="p-3 rounded-xl bg-[#F5F6F8] flex justify-between"><span>왼다리</span><span class="font-bold text-[#1E2430]">표준이상</span></div>
+                        </div>
+                        <h3 class="text-sm font-extrabold pt-2">신체균형평가</h3>
+                        <div class="space-y-2 text-xs font-bold">
+                            <div class="flex justify-between items-center p-2.5 rounded-xl bg-[#DCFCE7] text-[#059669]"><span>상체좌우</span><span>균형</span></div>
+                            <div class="flex justify-between items-center p-2.5 rounded-xl bg-[#DCFCE7] text-[#059669]"><span>하체좌우</span><span>균형</span></div>
+                            <div class="flex justify-between items-center p-2.5 rounded-xl bg-[#FEE2E2] text-[#D91E43]"><span>상체하체</span><span>심한 불균형</span></div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 card p-5 space-y-5">
+                        <h3 class="text-sm font-extrabold">골격근·지방분석 (이전 기록 비교)</h3>
+                        <div class="space-y-4">
+                            ${[
+                                { label: '체중', val: `${latest.weight.toFixed(1)} kg`, diff: `${dW>=0?'+':''}${dW}kg`, pct: 48, tag: '표준이하', cls: 'bg-[#6B7280]', badge: 'badge-low' },
+                                { label: '골격근량', val: `${latest.muscle.toFixed(1)} kg`, diff: `${dM>=0?'+':''}${dM}kg`, pct: 42, tag: '표준이하', cls: 'bg-[#D91E43]', badge: 'badge-low' },
+                                { label: '체지방량', val: `${latest.fatMass.toFixed(1)} kg`, diff: `체지방률 ${dF>=0?'+':''}${dF}%`, pct: 35, tag: '표준', cls: 'bg-[#059669]', badge: 'badge-std' }
+                            ].map(it => `
+                                <div>
+                                    <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                                        <span class="flex items-center gap-1.5">${it.label} <span class="text-[10px] px-2 py-0.5 rounded-full ${it.badge}">${it.tag}</span></span>
+                                        <span>${it.val} <span class="text-[11px] font-medium text-[#6B7280]">(${it.diff})</span></span>
+                                    </div>
+                                    <div class="w-full h-3 bg-[#F5F6F8] rounded-full overflow-hidden">
+                                        <div class="h-full ${it.cls} rounded-full" style="width:${it.pct}%"></div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="pt-4 border-t border-[#E5E7EB]">
+                            <h3 class="text-sm font-extrabold mb-3">비만 · 복부비만 · 체수분 분석</h3>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center text-xs">
+                                <div class="p-3 rounded-xl bg-[#F5F6F8]"><div class="text-[#6B7280]">BMI</div><div class="text-base font-black mt-0.5">${latest.bmi}</div></div>
+                                <div class="p-3 rounded-xl bg-[#F5F6F8]"><div class="text-[#6B7280]">복부지방률</div><div class="text-base font-black mt-0.5">${latest.whr}</div></div>
+                                <div class="p-3 rounded-xl bg-[#F5F6F8]"><div class="text-[#6B7280]">내장지방</div><div class="text-base font-black mt-0.5">Lv.${latest.visceral}</div></div>
+                                <div class="p-3 rounded-xl bg-[#F5F6F8]"><div class="text-[#6B7280]">체수분</div><div class="text-base font-black mt-0.5">${latest.tbw}L</div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>` : `
+                <div class="card p-5 space-y-4">
+                    <h2 class="text-base font-extrabold text-[#111827]">체성분 변화 그래프</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        ${renderLineSvg('인바디점수 (점)', state.measures.map(m => ({ label: m.date.slice(3,8), val: m.score })), '#1E2430')}
+                        ${renderLineSvg('골격근량 (kg)', state.measures.map(m => ({ label: m.date.slice(3,8), val: m.muscle })), '#D91E43')}
+                        ${renderLineSvg('체중 (kg)', state.measures.map(m => ({ label: m.date.slice(3,8), val: m.weight })), '#059669')}
+                    </div>
+                </div>`}
+            </div>`;
+        }
+
+        function renderLineSvg(title, pts, color) {
+            const vals = pts.map(p => p.val);
+            const min = Math.min(...vals) - 1;
+            const max = Math.max(...vals) + 1;
+            const coords = pts.map((p, i) => ({
+                x: pts.length === 1 ? 100 : 25 + (i / (pts.length - 1)) * 150,
+                y: 68 - ((p.val - min) / (max - min || 1)) * 42,
+                ...p
+            }));
+            return `
+            <div class="p-4 rounded-2xl bg-[#F5F6F8] border border-[#E5E7EB]">
+                <div class="text-xs font-extrabold text-[#111827] mb-2">${title}</div>
+                <svg viewBox="0 0 200 90" class="w-full h-28">
+                    <polyline points="${coords.map(c=>`${c.x},${c.y}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round"/>
+                    ${coords.map(c => `
+                        <circle cx="${c.x}" cy="${c.y}" r="4.5" fill="${color}" stroke="#fff" stroke-width="2"/>
+                        <text x="${c.x}" y="${c.y - 10}" text-anchor="middle" font-size="10" font-weight="700" fill="#111827">${c.val}</text>
+                        <text x="${c.x}" y="86" text-anchor="middle" font-size="9" fill="#6B7280">${c.label}</text>
+                    `).join('')}
+                </svg>
+            </div>`;
+        }
+
+        // 3. 맞춤형 운동 추천
+        function renderRecommend() {
+            const plan = buildPlan();
+            const p = state.pref;
+            return `
+            <div class="space-y-5 fade-in">
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-[#111827]">맞춤형 운동 추천</h1>
+                    <p class="text-xs sm:text-sm text-[#6B7280] mt-0.5">설정을 변경하거나 컨디션을 선택하면 추천 카드가 즉시 갱신됩니다.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-5 space-y-4">
+                        <div class="card p-5 space-y-3">
+                            <h2 class="text-sm font-extrabold text-[#111827]">컨디션 및 통증 대응</h2>
+                            <div class="grid grid-cols-2 gap-2">
+                                ${['컨디션 좋음','평소와 비슷함','피곤함','특정 부위 불편함'].map(c => `
+                                    <button onclick="state.pref.condition='${c}';saveState();renderAll();" class="py-2.5 px-2 rounded-xl text-xs font-bold border transition ${p.condition===c?'bg-[#1E2430] text-white border-[#1E2430]':'bg-[#F5F6F8] text-[#6B7280] border-[#E5E7EB]'}">${c}</button>
+                                `).join('')}
+                            </div>
+                            ${p.condition === '특정 부위 불편함' ? `
+                                <div class="space-y-2 pt-1">
+                                    <div class="flex flex-wrap gap-1.5">
+                                        ${['허리','무릎','상체','발목'].map(a => `
+                                            <button onclick="state.pref.painArea='${a}';saveState();renderAll();" class="px-3 py-1 rounded-full text-xs font-bold border ${p.painArea===a?'bg-[#D91E43] text-white border-[#D91E43]':'bg-white text-[#6B7280] border-[#E5E7EB]'}">${a}</button>
+                                        `).join('')}
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-[#FEF3C7] border border-[#F59E0B] text-[11px] text-[#92400E] font-semibold leading-relaxed">
+                                        불편함이 느껴진다면 운동을 중단하고 무리하지 마세요.<br>통증이 지속된다면 의료 전문가와 상담해 주세요.
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="card p-5 space-y-4">
+                            <h2 class="text-sm font-extrabold text-[#111827]">운동 설정</h2>
+                            <div>
+                                <label class="block text-xs font-bold text-[#6B7280] mb-1">운동 목적</label>
+                                <select onchange="state.pref.goal=this.value;saveState();renderAll();" class="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] text-xs font-bold bg-white outline-none">
+                                    ${['전신 밸런스 · 기초 근력','유연성 · 회복','일상 활동량 늘리기'].map(g=>`<option ${p.goal===g?'selected':''}>${g}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-[#6B7280] mb-1">운동 강도</label>
+                                <div class="grid grid-cols-3 gap-2">
+                                    ${['낮음','보통','높음'].map(i=>`<button onclick="state.pref.intensity='${i}';saveState();renderAll();" class="py-2 rounded-xl text-xs font-bold border ${p.intensity===i?'bg-[#D91E43] text-white border-[#D91E43]':'bg-[#F5F6F8] text-[#6B7280] border-[#E5E7EB]'}">${i}</button>`).join('')}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-[#6B7280] mb-1">운동 시간</label>
+                                <div class="grid grid-cols-4 gap-2">
+                                    ${[5,10,15,30].map(d=>`<button onclick="state.pref.duration=${d};saveState();renderAll();" class="py-2 rounded-xl text-xs font-bold border ${p.duration===d?'bg-[#D91E43] text-white border-[#D91E43]':'bg-[#F5F6F8] text-[#6B7280] border-[#E5E7EB]'}">${d}분</button>`).join('')}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-[#6B7280] mb-1">운동 가능 요일</label>
+                                <div class="grid grid-cols-7 gap-1">
+                                    ${['월','화','수','목','금','토','일'].map(day => {
+                                        const on = p.days.includes(day);
+                                        return `<button onclick="togglePrefDay('${day}')" class="py-1.5 rounded-lg text-xs font-bold border ${on?'bg-[#1E2430] text-white border-[#1E2430]':'bg-white text-[#6B7280] border-[#E5E7EB]'}">${day}</button>`;
+                                    }).join('')}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-[#6B7280] mb-1">선호 운동 유형</label>
+                                <select onchange="state.pref.type=this.value;saveState();renderAll();" class="w-full px-3 py-2.5 rounded-xl border border-[#E5E7EB] text-xs font-bold bg-white outline-none">
+                                    ${['스트레칭 · 맨몸 운동','기초 근력 위주','유산소 · 코어'].map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7">
+                        <div class="card p-6 h-full flex flex-col justify-between">
+                            <div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                    <span class="text-xs font-bold bg-[#FEE2E2] text-[#D91E43] px-3 py-1 rounded-full">오늘의 추천</span>
+                                    <span class="text-xs font-semibold text-[#6B7280]">예상 시간 ${plan.duration}분 · 강도 ${plan.intensity}</span>
+                                </div>
+                                <h2 class="text-2xl font-extrabold text-[#111827]">${plan.title}</h2>
+                                <p class="text-sm text-[#6B7280] mt-1.5">${plan.desc}</p>
+
+                                <div class="mt-5 space-y-2.5">
+                                    ${plan.steps.map((s, idx) => `
+                                        <div class="p-4 rounded-xl bg-[#F5F6F8] border border-[#E5E7EB] flex items-start justify-between gap-3">
+                                            <div class="flex items-start gap-3">
+                                                <span class="w-6 h-6 rounded-lg bg-[#1E2430] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+                                                <div>
+                                                    <div class="text-sm font-bold text-[#111827]">${s.name}</div>
+                                                    <div class="text-xs text-[#6B7280] mt-0.5">${s.desc}</div>
+                                                </div>
+                                            </div>
+                                            <span class="text-xs font-extrabold text-[#D91E43] shrink-0">${Math.round(s.sec/60)}분</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            <button onclick="startWorkoutSession()" class="w-full mt-6 py-3.5 rounded-xl bg-[#D91E43] hover:opacity-95 text-white text-sm font-bold flex items-center justify-center gap-2 transition">
+                                <i data-lucide="play" class="w-4 h-4 fill-white"></i> 운동 시작하기
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function togglePrefDay(day) {
+            const idx = state.pref.days.indexOf(day);
+            if (idx >= 0) state.pref.days.splice(idx, 1); else state.pref.days.push(day);
+            saveState(); renderAll();
+        }
+
+        // 4. 운동 실행 화면
+        function startWorkoutSession() {
+            const plan = buildPlan();
+            runtime = {
+                plan, stepIndex: 0, secondsLeft: plan.steps[0].sec,
+                elapsed: 0, paused: false, timerId: null, completed: false, feedback: '적당함'
+            };
+            state.page = 'workout';
+            runtime.timerId = setInterval(() => {
+                if (runtime.paused || runtime.completed) return;
+                if (runtime.secondsLeft > 0) {
+                    runtime.secondsLeft--; runtime.elapsed++;
+                    const el = document.getElementById('wk-timer');
+                    if (el) el.textContent = fmtSec(runtime.secondsLeft);
+                } else {
+                    nextStep();
+                }
+            }, 1000);
+            renderAll();
+        }
+        function fmtSec(s) { return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+        function nextStep() {
+            if (runtime.stepIndex < runtime.plan.steps.length - 1) {
+                runtime.stepIndex++; runtime.secondsLeft = runtime.plan.steps[runtime.stepIndex].sec; renderAll();
+            } else { finishWorkout(); }
+        }
+        function finishWorkout() {
+            clearInterval(runtime.timerId); runtime.timerId = null; runtime.completed = true; renderAll();
+        }
+        function saveWorkoutRecord() {
+            state.workouts.unshift({
+                id: 'w-' + Date.now(),
+                date: new Date().toISOString().slice(0, 10),
+                name: runtime.plan.title,
+                type: runtime.plan.type.split('·')[0].trim(),
+                duration: Math.max(1, Math.round(runtime.elapsed / 60) || runtime.plan.duration),
+                completed: true,
+                feedback: runtime.feedback
+            });
+            saveState(); showToast('오늘의 운동 기록이 저장되었습니다!'); navigate('history');
+        }
+        function renderWorkout() {
+            if (!runtime.plan) return renderRecommend();
+            if (runtime.completed) {
+                return `
+                <div class="max-w-md mx-auto py-6 fade-in">
+                    <div class="card p-6 text-center space-y-4">
+                        <div class="w-14 h-14 rounded-2xl bg-[#DCFCE7] text-[#059669] flex items-center justify-center mx-auto">
+                            <i data-lucide="trophy" class="w-7 h-7"></i>
+                        </div>
+                        <h1 class="text-xl font-extrabold text-[#111827]">오늘의 운동을 완료했어요!</h1>
+                        <p class="text-xs text-[#6B7280]">총 운동 시간: <strong class="text-[#111827]">${Math.max(1, Math.round(runtime.elapsed/60)||runtime.plan.duration)}분</strong></p>
+                        <div class="text-left bg-[#F5F6F8] rounded-xl p-3.5 space-y-1">
+                            ${runtime.plan.steps.map(s=>`<div class="text-xs text-[#111827] flex items-center gap-1.5"><i data-lucide="check" class="w-3.5 h-3.5 text-[#059669]"></i>${s.name}</div>`).join('')}
+                        </div>
+                        <div class="text-left">
+                            <div class="text-xs font-bold text-[#6B7280] mb-1.5">난이도 피드백</div>
+                            <div class="grid grid-cols-3 gap-2">
+                                ${['쉬움','적당함','힘듦'].map(f=>`<button onclick="runtime.feedback='${f}';renderAll();" class="py-2 rounded-xl text-xs font-bold border ${runtime.feedback===f?'bg-[#1E2430] text-white border-[#1E2430]':'bg-white text-[#6B7280] border-[#E5E7EB]'}">${f}</button>`).join('')}
+                            </div>
+                        </div>
+                        <button onclick="saveWorkoutRecord()" class="w-full py-3 rounded-xl bg-[#D91E43] text-white text-sm font-bold">오늘의 운동 기록 저장</button>
+                    </div>
+                </div>`;
+            }
+            const step = runtime.plan.steps[runtime.stepIndex];
+            const pct = ((runtime.stepIndex + 1) / runtime.plan.steps.length) * 100;
+            return `
+            <div class="max-w-lg mx-auto py-4 fade-in">
+                <div class="card p-6 sm:p-8 space-y-6">
+                    <div class="flex items-center justify-between text-xs font-bold">
+                        <span class="text-[#D91E43]">${runtime.stepIndex + 1} / ${runtime.plan.steps.length}</span>
+                        <button onclick="finishWorkout()" class="text-[#6B7280] hover:text-[#111827]">운동 종료</button>
+                    </div>
+                    <div class="w-full h-2 bg-[#F5F6F8] rounded-full overflow-hidden"><div class="h-full bg-[#D91E43] transition-all" style="width:${pct}%"></div></div>
+                    <div class="text-center py-4 space-y-2">
+                        <h1 class="text-2xl font-extrabold text-[#111827]">${step.name}</h1>
+                        <p class="text-xs sm:text-sm text-[#6B7280]">${step.desc}</p>
+                        <div id="wk-timer" class="text-5xl font-black text-[#1E2430] pt-4 tabular-nums">${fmtSec(runtime.secondsLeft)}</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="runtime.paused=!runtime.paused;renderAll();" class="py-3 rounded-xl border border-[#E5E7EB] bg-[#F5F6F8] text-xs font-bold text-[#111827]">${runtime.paused?'재개하기':'일시정지'}</button>
+                        <button onclick="nextStep()" class="py-3 rounded-xl bg-[#1E2430] text-white text-xs font-bold">${runtime.stepIndex===runtime.plan.steps.length-1?'완료하기':'다음 운동'}</button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        // 5. 운동 기록
+        function renderHistory() {
+            const bars = [
+                { d: '월', v: 1 }, { d: '화', v: 0 }, { d: '수', v: 1 },
+                { d: '목', v: 0 }, { d: '금', v: 1 }, { d: '토', v: 0 }, { d: '일', v: state.workouts.length > 2 ? 1 : 0 }
+            ];
+            const monthlyPct = Math.min(100, Math.round((state.workouts.length / 12) * 100));
+            return `
+            <div class="space-y-5 fade-in">
+                <div class="flex items-center justify-between">
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-[#111827]">운동 기록</h1>
+                    <button onclick="addSampleWorkout()" class="px-4 py-2 rounded-xl bg-[#1E2430] text-white text-xs font-bold">+ 기록 직접 추가</button>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-5 card p-5 space-y-4">
+                        <h2 class="text-sm font-extrabold">주간 운동 횟수</h2>
+                        <div class="grid grid-cols-7 gap-2 items-end h-28">
+                            ${bars.map(b => `<div class="flex flex-col items-center gap-1 h-full justify-end"><div class="w-full rounded-md ${b.v?'bg-[#D91E43]':'bg-[#F5F6F8]'}" style="height:${b.v?'78%':'18%'}"></div><span class="text-[11px] font-bold text-[#6B7280]">${b.d}</span></div>`).join('')}
+                        </div>
+                        <div class="pt-3 border-t border-[#E5E7EB]">
+                            <div class="flex justify-between text-xs font-bold mb-1"><span>월간 운동 달성률</span><span class="text-[#059669]">${monthlyPct}%</span></div>
+                            <div class="w-full h-2.5 bg-[#F5F6F8] rounded-full overflow-hidden"><div class="h-full bg-[#059669]" style="width:${monthlyPct}%"></div></div>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-7 card p-5 space-y-3">
+                        <h2 class="text-sm font-extrabold">날짜별 기록 (${state.workouts.length}건)</h2>
+                        <div class="space-y-2.5">
+                            ${state.workouts.length===0?`<p class="text-xs text-[#6B7280] py-6 text-center">기록된 운동이 없습니다.</p>`:state.workouts.map(w => `
+                                <div class="flex items-center justify-between p-3.5 rounded-xl bg-[#F5F6F8] border border-[#E5E7EB]">
+                                    <div>
+                                        <div class="text-sm font-bold text-[#111827] flex items-center gap-2">${w.name} <span class="text-[10px] px-2 py-0.5 rounded-full badge-std">완료</span></div>
+                                        <div class="text-[11px] text-[#6B7280] mt-0.5">${w.date} · ${w.type} · ${w.duration}분 · 난이도: ${w.feedback}</div>
+                                    </div>
+                                    <button onclick="deleteWorkout('${w.id}')" class="p-2 text-[#6B7280] hover:text-[#D91E43]"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+        function addSampleWorkout() {
+            state.workouts.unshift({ id: 'w-'+Date.now(), date: new Date().toISOString().slice(0,10), name: '직접 추가한 가벼운 운동', type: '스트레칭', duration: 15, completed: true, feedback: '적당함' });
+            saveState(); showToast('운동 기록이 추가되었습니다.'); renderAll();
+        }
+        function deleteWorkout(id) {
+            state.workouts = state.workouts.filter(w => w.id !== id);
+            saveState(); showToast('운동 기록이 삭제되었습니다.'); renderAll();
+        }
+
+        // 6. 운동 알림 설정
+        function renderAlarm() {
+            const a = state.alarm;
+            const msgs = ['오늘 5분만 가볍게 움직여볼까요?', '설정한 운동 시간이 다가왔어요.', '오늘은 컨디션에 맞춰 운동을 조절해보세요.'];
+            return `
+            <div class="max-w-2xl space-y-5 fade-in">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-[#111827]">운동 알림 설정</h1>
+                <div class="card p-6 space-y-5">
+                    <div class="flex items-center justify-between pb-4 border-b border-[#E5E7EB]">
+                        <div>
+                            <div class="text-sm font-extrabold">알림 활성화</div>
+                            <div class="text-xs text-[#6B7280] mt-0.5">설정한 요일·시간에 운동 알림을 표시합니다.</div>
+                        </div>
+                        <button onclick="state.alarm.enabled=!state.alarm.enabled;renderAll();" class="w-12 h-7 rounded-full p-1 transition ${a.enabled?'bg-[#D91E43]':'bg-gray-200'}">
+                            <div class="w-5 h-5 rounded-full bg-white transition-transform ${a.enabled?'translate-x-5':''}"></div>
+                        </button>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#6B7280] mb-2">알림 요일</label>
+                        <div class="grid grid-cols-7 gap-2">
+                            ${['월','화','수','목','금','토','일'].map(d => {
+                                const on = a.days.includes(d);
+                                return `<button onclick="toggleAlarmDay('${d}')" class="py-2 rounded-xl text-xs font-bold border ${on?'bg-[#1E2430] text-white border-[#1E2430]':'bg-[#F5F6F8] text-[#6B7280] border-[#E5E7EB]'}">${d}</button>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#6B7280] mb-2">알림 시간</label>
+                        <input type="time" value="${a.time}" onchange="state.alarm.time=this.value;" class="px-4 py-2 rounded-xl border border-[#E5E7EB] text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#6B7280] mb-2">알림 문구</label>
+                        <div class="space-y-2">
+                            ${msgs.map(m => `<button onclick="state.alarm.message='${m}';renderAll();" class="w-full text-left px-4 py-3 rounded-xl text-xs font-bold border ${a.message===m?'bg-[#FEE2E2] text-[#D91E43] border-[#D91E43]':'bg-[#F5F6F8] text-[#6B7280] border-[#E5E7EB]'}">${m}</button>`).join('')}
+                        </div>
+                    </div>
+                    <button onclick="saveState();showToast('운동 알림 설정이 저장되었습니다.');" class="w-full py-3 rounded-xl bg-[#1E2430] text-white text-sm font-bold">알림 설정 저장</button>
+                </div>
+            </div>`;
+        }
+        function toggleAlarmDay(d) {
+            const idx = state.alarm.days.indexOf(d);
+            if (idx >= 0) state.alarm.days.splice(idx, 1); else state.alarm.days.push(d);
+            renderAll();
+        }
+
+        // 7. 마이페이지
+        function renderMypage() {
+            return `
+            <div class="max-w-2xl space-y-5 fade-in">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-[#111827]">마이페이지</h1>
+                <div class="card p-5 flex items-center gap-4">
+                    <div class="w-14 h-14 rounded-2xl bg-[#1E2430] text-white flex items-center justify-center font-black text-base">2679</div>
+                    <div>
+                        <div class="text-base font-extrabold text-[#111827]">2679님</div>
+                        <div class="text-xs text-[#6B7280]">${state.user.goal}</div>
+                    </div>
+                </div>
+                <div class="card divide-y divide-[#E5E7EB] overflow-hidden">
+                    <button onclick="navigate('recommend')" class="w-full px-5 py-4 flex items-center justify-between hover:bg-[#F5F6F8] text-left">
+                        <div><div class="text-sm font-bold">운동 목표 · 선호도 설정</div><div class="text-xs text-[#6B7280]">${state.pref.goal} · ${state.pref.duration}분</div></div>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-[#6B7280]"></i>
+                    </button>
+                    <button onclick="navigate('alarm')" class="w-full px-5 py-4 flex items-center justify-between hover:bg-[#F5F6F8] text-left">
+                        <div><div class="text-sm font-bold">알림 설정 바로가기</div><div class="text-xs text-[#6B7280]">${state.alarm.enabled?`${state.alarm.days.join(',')} ${state.alarm.time}`:'비활성화'}</div></div>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-[#6B7280]"></i>
+                    </button>
+                    <button onclick="showToast('개인정보 설정은 시연용으로 제공됩니다.')" class="w-full px-5 py-4 flex items-center justify-between hover:bg-[#F5F6F8] text-left">
+                        <div class="text-sm font-bold">개인정보 설정</div>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-[#6B7280]"></i>
+                    </button>
+                    <button onclick="document.getElementById('logout-modal').classList.remove('hidden')" class="w-full px-5 py-4 flex items-center justify-between hover:bg-[#FEE2E2] text-left">
+                        <div class="text-sm font-bold text-[#D91E43]">로그아웃</div>
+                        <i data-lucide="log-out" class="w-4 h-4 text-[#D91E43]"></i>
+                    </button>
+                </div>
+            </div>`;
+        }
+
+        function openMeasureModal() {
+            document.getElementById('m-date').value = new Date().toISOString().slice(0, 10);
+            document.getElementById('measure-modal').classList.remove('hidden');
+        }
+        function closeMeasureModal() { document.getElementById('measure-modal').classList.add('hidden'); }
+        function saveMeasureRecord(e) {
+            e.preventDefault();
+            const iso = document.getElementById('m-date').value;
+            const w = parseFloat(document.getElementById('m-weight').value) || 49.6;
+            const m = parseFloat(document.getElementById('m-muscle').value) || 24.6;
+            const fp = parseFloat(document.getElementById('m-fatpct').value) || 10.0;
+            const fm = parseFloat(document.getElementById('m-fatmass').value) || 4.9;
+            const sc = parseInt(document.getElementById('m-score').value) || 65;
+            state.measures.push({
+                id: 'm-'+Date.now(), date: iso.slice(2).replace(/-/g,'.')+' 20:00', iso,
+                weight: w, muscle: m, fatPct: fp, fatMass: fm, score: sc,
+                bmr: 1340, bmi: Number((w/(1.72*1.72)).toFixed(1)), whr: 0.77, visceral: 1, tbw: 33.0, protein: 8.9, mineral: 3.05
+            });
+            state.simulateExpired = false;
+            saveState(); closeMeasureModal(); showToast('측정 기록이 추가되었습니다!'); renderAll();
+        }
+
+        function renderAll() {
+            renderNav();
+            const main = document.getElementById('app-main');
+            if (state.page === 'home') main.innerHTML = renderHome();
+            else if (state.page === 'results') main.innerHTML = renderResults();
+            else if (state.page === 'recommend') main.innerHTML = renderRecommend();
+            else if (state.page === 'workout') main.innerHTML = renderWorkout();
+            else if (state.page === 'history') main.innerHTML = renderHistory();
+            else if (state.page === 'alarm') main.innerHTML = renderAlarm();
+            else main.innerHTML = renderMypage();
+            lucide.createIcons();
+        }
+
+        window.onload = function() { renderAll(); };
+    </script>
+</body>
+</html>
